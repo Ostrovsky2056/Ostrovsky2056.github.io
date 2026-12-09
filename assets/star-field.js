@@ -28,20 +28,26 @@
     { radius: .87, pitch: .87, heading: .85, phase: .95 },
     { radius: .76, pitch: 1.1, heading: -1.04, phase: -.28 },
   ];
-  // The glow and drift change with the shape as the background moves between chapters.
+  // Pointer reach is a fraction of the shorter viewport edge. Gather and disperse are rates per second.
   const poses = [
     { x: .52, y: .57, width: .45, height: .66, pitch: 1, roll: -.19,
-      push: .02, curl: .22, tilt: .12, reach: .7, tint: "#a5ace2", colorMix: .04, light: 1.29 },
+      reach: .27, attraction: 1, curl: .42, gather: 16, disperse: 4.6, tilt: .029,
+      tint: "#a5ace2", colorMix: .04, light: 1.29 },
     { x: .65, y: .50, width: .35, height: .445, pitch: .18, roll: .14,
-      push: .18, curl: 0, tilt: .11, reach: .59, tint: "#b7becd", colorMix: .06, light: 1.16 },
+      reach: .22, attraction: .95, curl: .10, gather: 19, disperse: 6.1, tilt: .024,
+      tint: "#b7becd", colorMix: .06, light: 1.16 },
     { x: .63, y: .50, width: .38, height: .46, pitch: .46, roll: -.30,
-      push: -.055, curl: -.22, tilt: .21, reach: .65, tint: "#a3afd7", colorMix: .08, light: 1.33 },
+      reach: .24, attraction: .98, curl: -.36, gather: 18, disperse: 5, tilt: .037,
+      tint: "#a3afd7", colorMix: .08, light: 1.33 },
     { x: .57, y: .48, width: .37, height: .47, pitch: .29, roll: .19,
-      push: -.15, curl: .035, tilt: .10, reach: .65, tint: "#a2b8a8", colorMix: .33, light: 1.12 },
+      reach: .23, attraction: 1, curl: .08, gather: 21, disperse: 5.6, tilt: .022,
+      tint: "#a2b8a8", colorMix: .33, light: 1.12 },
     { x: .65, y: .49, width: .40, height: .49, pitch: .40, roll: -.27,
-      push: .10, curl: .14, tilt: .12, reach: .83, tint: "#a597c6", colorMix: .34, light: 1.04 },
+      reach: .30, attraction: .89, curl: .29, gather: 14, disperse: 3.8, tilt: .026,
+      tint: "#a597c6", colorMix: .34, light: 1.04 },
     { x: .65, y: .50, width: .36, height: .44, pitch: .20, roll: -.10,
-      push: -.075, curl: .035, tilt: .11, reach: .44, tint: "#cad0ed", colorMix: .05, light: 1.13 },
+      reach: .19, attraction: .96, curl: .12, gather: 22, disperse: 6.6, tilt: .024,
+      tint: "#cad0ed", colorMix: .05, light: 1.13 },
   ];
 
   // A seeded generator keeps the same sky when reloading or resizing.
@@ -72,13 +78,8 @@
     return [1, 3, 5].map(offset => Number.parseInt(color.slice(offset, offset + 2), 16));
   }
 
-  function pointerFalloff(dx, dy, inverseSquare) {
-    const near = unit(1 - (dx * dx + dy * dy) * inverseSquare);
-    return .13 + .87 * near * near;
-  }
-
-  function dustState() {
-    return { dx: 0, dy: 0, energy: 0 };
+  function particleMotion(index) {
+    return { dx: 0, dy: 0, energy: 0, grip: .88 + index % 13 * .009, recovery: .84 + index % 17 * .02 };
   }
 
   function alongLink([a, b], sparkleChance, spread) {
@@ -202,16 +203,16 @@
       halo: size > 1.53,
       delay: (random() - .5) * .29,
       lift: scatter() * .12,
-      dust: index % 5 === 0 ? dustState() : null,
+      motion: particleMotion(index),
     });
   }
 
-  const background = Array.from({ length: 1450 }, () => ({
+  const background = Array.from({ length: 1450 }, (_, index) => ({
     x: random(),
     y: random(),
     radius: .24 + random() * .76,
     opacity: .08 + random() * .28,
-    dust: dustState(),
+    motion: particleMotion(index),
   }));
 
   let width = 0;
@@ -226,29 +227,29 @@
   let activeChapter = -1;
   let pointerX = .5;
   let pointerY = .5;
-  let pointerPower = 0;
   let pointerWake = 0;
+  let pointerHold = 0;
   let targetX = .5;
   let targetY = .5;
-  let targetPower = 0;
   let visible = true;
-  let dustMoving = false;
+  let particlesMoving = false;
   let reduceMotion = motionPreference.matches;
 
-  function moveDust(dust, x, y, field) {
+  function moveParticle(motion, x, y, field) {
     const dx = field.x - x;
     const dy = field.y - y;
-    const near = unit(1 - (dx * dx + dy * dy) * field.inverseSquare);
-    const pull = near * (2 - near) * field.power;
-    const turn = pull * field.curl * (.36 + .64 * (1 - near));
-    const targetX = (dx * pull * .96 - dy * turn) / width;
-    const targetY = (dy * pull * .96 + dx * turn) / height;
-    const easing = pull > dust.energy ? field.capture : field.release;
+    const near = unit((1 - (dx * dx + dy * dy) * field.inverseSquare) / .78);
+    const pull = smooth(near) * field.power * motion.grip;
+    if (!pull && !motion.dx && !motion.dy && !motion.energy) return;
 
-    dust.dx = approach(dust.dx, targetX, easing, .00016);
-    dust.dy = approach(dust.dy, targetY, easing, .00016);
-    dust.energy = approach(dust.energy, pull, easing, .004);
-    dustMoving ||= dust.dx !== targetX || dust.dy !== targetY || dust.energy !== pull;
+    const twist = pull * field.curl * (1 - .72 * near);
+    const wantedX = (dx * pull - dy * twist) / width;
+    const wantedY = (dy * pull + dx * twist) / height;
+    const easing = pull >= motion.energy && pull > 0 ? field.gather : field.disperse * motion.recovery;
+    motion.dx = approach(motion.dx, wantedX, easing, .00016);
+    motion.dy = approach(motion.dy, wantedY, easing, .00016);
+    motion.energy = approach(motion.energy, pull, easing, .004);
+    particlesMoving ||= motion.dx !== wantedX || motion.dy !== wantedY || motion.energy !== pull;
   }
 
   function draw(elapsed = 0) {
@@ -272,9 +273,8 @@
     const light = mix(start.light, end.light, amount);
     const cursorX = pointerX * width;
     const cursorY = pointerY * height;
-    const pointerStrength = unit(pointerPower + pointerWake * .83);
-    const tiltX = (pointerX * 2 - 1) * pointerStrength;
-    const tiltY = (pointerY * 2 - 1) * pointerStrength;
+    const tiltX = (pointerX * 2 - 1) * pointerWake;
+    const tiltY = (pointerY * 2 - 1) * pointerWake;
     const tilt = mix(start.tilt, end.tilt, amount);
     const roll = mix(start.roll, end.roll, amount) + sweep * .26 + tiltX * tilt * .65;
     const pitch = mix(start.pitch, end.pitch, amount) + tiltY * tilt;
@@ -285,20 +285,17 @@
     const yaw = sweep * .17 + tiltX * tilt;
     const cosYaw = Math.cos(yaw);
     const sinYaw = Math.sin(yaw);
-    const push = pointerStrength * mix(start.push, end.push, amount);
-    const curl = pointerStrength * mix(start.curl, end.curl, amount);
     const reach = Math.min(width, height) * mix(start.reach, end.reach, amount);
-    const inverseSquare = 1 / (reach * reach);
-    const field = elapsed && {
+    const field = elapsed && (pointerWake || particlesMoving) && {
       x: cursorX,
       y: cursorY,
-      inverseSquare: inverseSquare / (.58 * .58),
-      power: unit(pointerPower * .36 + Math.sqrt(pointerWake) * 1.16),
-      curl: mix(.24 + start.curl, .24 + end.curl, amount),
-      capture: 1 - Math.exp(-14 * elapsed),
-      release: 1 - Math.exp(-4.2 * elapsed),
+      inverseSquare: 1 / (reach * reach),
+      power: pointerWake * mix(start.attraction, end.attraction, amount),
+      curl: mix(start.curl, end.curl, amount),
+      gather: 1 - Math.exp(-mix(start.gather, end.gather, amount) * elapsed),
+      disperse: 1 - Math.exp(-mix(start.disperse, end.disperse, amount) * elapsed),
     };
-    if (field) dustMoving = false;
+    if (field) particlesMoving = false;
 
     context.globalCompositeOperation = "source-over";
     context.clearRect(0, 0, width, height);
@@ -313,14 +310,15 @@
       const star = background[index];
       const x = width * star.x;
       const y = height * star.y;
-      if (field) moveDust(star.dust, x, y, field);
-      const shiftedX = x + star.dust.dx * width;
-      const shiftedY = y + star.dust.dy * height;
-      const size = star.radius * (1 + star.dust.energy * 2.25);
-      context.globalAlpha = unit(star.opacity * (.78 + star.dust.energy * 2.65));
+      const motion = star.motion;
+      if (field) moveParticle(motion, x, y, field);
+      const shiftedX = x + motion.dx * width;
+      const shiftedY = y + motion.dy * height;
+      const size = star.radius * (1 + motion.energy * 1.15);
+      context.globalAlpha = unit(star.opacity * (.78 + motion.energy * 1.65));
       context.fillRect(shiftedX - size * .5, shiftedY - size * .5, size, size);
-      if (glowContext && star.dust.energy > .095) {
-        glowContext.globalAlpha = star.dust.energy * .22;
+      if (glowContext && motion.energy > .095) {
+        glowContext.globalAlpha = motion.energy * .18;
         glowContext.fillRect(shiftedX - size * 2.5, shiftedY - size * 2.5, size * 5, size * 5);
       }
     }
@@ -331,12 +329,6 @@
     context.drawImage(fog[from], centerX - fogSize / 2, centerY - fogSize / 2, fogSize, fogSize);
     context.globalAlpha = amount * .11;
     context.drawImage(fog[to], centerX - fogSize / 2, centerY - fogSize / 2, fogSize, fogSize);
-    if (pointerStrength > 0) {
-      const spotSize = reach * 1.15;
-      context.globalAlpha = .15 * pointerStrength;
-      context.drawImage(fog[amount < .5 ? from : to], cursorX - spotSize / 2, cursorY - spotSize / 2, spotSize, spotSize);
-    }
-
     const tint = tints[from].map((channel, index) => mix(channel, tints[to][index], amount));
     const colorMix = mix(start.colorMix, end.colorMix, amount);
     for (const group of groups) {
@@ -360,15 +352,13 @@
         const perspective = 1 / (1 - depth * .29);
         const projectedX = centerX + (rollX * cosYaw + tiltedZ * sinYaw) * radius * perspective;
         const projectedY = centerY + (rollY * cosPitch - z * sinPitch) * radius * perspective;
-        const dx = projectedX - cursorX;
-        const dy = projectedY - cursorY;
-        const weight = pointerFalloff(dx, dy, inverseSquare);
-        const drift = star.dust;
-        if (field && drift) moveDust(drift, projectedX, projectedY, field);
-        const screenX = projectedX + (dx * push - dy * curl) * weight + (drift?.dx ?? 0) * width;
-        const screenY = projectedY + (dy * push + dx * curl) * weight + (drift?.dy ?? 0) * height;
+        // Use the displaced position for the star and its glow, so the rest position empties.
+        const motion = star.motion;
+        if (field) moveParticle(motion, projectedX, projectedY, field);
+        const screenX = projectedX + motion.dx * width;
+        const screenY = projectedY + motion.dy * height;
         const size = star.size * perspective * (compact ? .9 : 1) * light;
-        const brightness = unit(star.opacity * perspective * light * (1 + pointerStrength * weight * .28 + (drift?.energy ?? 0)));
+        const brightness = unit(star.opacity * perspective * light * (1 + motion.energy * .12));
 
         if (glowContext && star.size > .77) {
           const glowSize = size * (4.3 + sweep * 1.45);
@@ -388,18 +378,6 @@
 
     context.globalAlpha = 1;
     context.globalCompositeOperation = "source-over";
-    if (pointerPower > 0 && !compact) {
-      context.globalAlpha = pointerPower * .62;
-      context.strokeStyle = "#cbd5fa";
-      context.lineWidth = 1;
-      context.beginPath();
-      context.arc(cursorX, cursorY, 10 + pointerWake * 6, 0, turn);
-      context.stroke();
-      context.globalAlpha = Math.min(1, pointerPower + pointerWake);
-      context.fillStyle = "#f1f2fc";
-      context.fillRect(cursorX - 1, cursorY - 1, 2, 2);
-      context.globalAlpha = 1;
-    }
   }
 
   function readTimeline() {
@@ -433,7 +411,9 @@
   }
 
   function fit() {
-    width = scene.clientWidth;
+    const nextWidth = scene.clientWidth;
+    if (width && (width <= 760) !== (nextWidth <= 760)) resetParticleOffsets();
+    width = nextWidth;
     height = scene.clientHeight;
     const density = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(width * density);
@@ -456,7 +436,7 @@
 
   function hasMotion() {
     return progress !== targetProgress || footerProgress !== targetFooter || pointerX !== targetX ||
-      pointerY !== targetY || pointerPower !== targetPower || pointerWake > 0 || dustMoving;
+      pointerY !== targetY || pointerWake > 0 || particlesMoving;
   }
 
   function approach(current, target, easing, threshold = .001) {
@@ -471,10 +451,11 @@
       lastFrame = now;
       progress = approach(progress, targetProgress, easing);
       footerProgress = approach(footerProgress, targetFooter, easing);
-      pointerX = approach(pointerX, targetX, easing);
-      pointerY = approach(pointerY, targetY, easing);
-      pointerPower = approach(pointerPower, targetPower, easing);
-      pointerWake = approach(pointerWake, 0, 1 - Math.exp(-3.25 * step));
+      const pointerEasing = 1 - Math.exp(-26 * step);
+      pointerX = approach(pointerX, targetX, pointerEasing);
+      pointerY = approach(pointerY, targetY, pointerEasing);
+      pointerHold = Math.max(0, pointerHold - step);
+      if (!pointerHold) pointerWake = approach(pointerWake, 0, 1 - Math.exp(-6 * step), .003);
       draw(step);
     }
     updateMotion();
@@ -490,21 +471,23 @@
     }
   }
 
+  function resetParticleOffsets() {
+    const rest = { dx: 0, dy: 0, energy: 0 };
+    for (const star of background) Object.assign(star.motion, rest);
+    for (const group of groups) {
+      for (const star of group.stars) Object.assign(star.motion, rest);
+    }
+    particlesMoving = false;
+  }
+
   function applyMotionPreference() {
     reduceMotion = motionPreference.matches;
     scrollHint.hidden = reduceMotion;
     if (reduceMotion) {
       progress = Math.max(0, activeChapter);
       footerProgress = targetFooter;
-      pointerPower = targetPower = pointerWake = 0;
-      const restingDust = dustState();
-      for (const star of background) Object.assign(star.dust, restingDust);
-      for (const group of groups) {
-        for (const star of group.stars) {
-          if (star.dust) Object.assign(star.dust, restingDust);
-        }
-      }
-      dustMoving = false;
+      pointerWake = pointerHold = 0;
+      resetParticleOffsets();
       draw();
     }
     readTimeline();
@@ -515,21 +498,21 @@
     if (event.pointerType === "touch" || !motionAllowed()) return;
     const x = unit(event.clientX / width);
     const y = unit(event.clientY / height);
-    const movement = Math.hypot(x - targetX, y - targetY);
+    const movement = Math.hypot((x - targetX) * width, (y - targetY) * height);
+    if (!movement && pointerWake) return;
     targetX = x;
     targetY = y;
-    if (!targetPower && pointerPower < .01) {
-      pointerX = targetX;
-      pointerY = targetY;
+    if (!pointerWake) {
+      pointerX = x;
+      pointerY = y;
     }
-    targetPower = .38;
-    pointerWake = Math.max(pointerWake, Math.min(.85, .24 + movement * 6.5));
+    pointerHold = .085;
+    pointerWake = Math.max(pointerWake, Math.min(1, .87 + movement * .009));
     updateMotion();
   }, { passive: true });
 
   function releasePointer() {
-    targetPower = 0;
-    pointerWake = 0;
+    pointerWake = pointerHold = 0;
     updateMotion();
   }
 
