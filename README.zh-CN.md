@@ -7,7 +7,7 @@ Ostrovsky2056 的个人实验室，用来发布 AI 作品、开源浏览器工�
 ## 项目
 
 - **截图脱敏** 在浏览器本地自动识别头像、昵称和敏感文字，无需上传。支持替换发言人头像并同步到已匹配的引用，核对后可复制脱敏图或导出 PNG。[打开工具](https://ostrovsky2056.github.io/screenshot-redactor/) · [试用示例](https://ostrovsky2056.github.io/screenshot-redactor/?example=chat) · [项目介绍与源码](https://github.com/Ostrovsky2056/screenshot-redactor)
-- **轨道实验** 用 Canvas 绘制围绕核心转动的三条轨道，移动指针可改变视角。[体验轨道实验](https://ostrovsky2056.github.io/#orbit-study) · [查看源码](assets/orbit-study.js)
+- **轨道实验** 用星场中的粒子绘制三条交错的轨道。移动指针会改变视角，也会牵引轨道上的粒子。[体验轨道实验](https://ostrovsky2056.github.io/#orbit-study) · [查看源码](assets/star-field.js)
 
 ## 本地预览
 
@@ -17,7 +17,7 @@ Ostrovsky2056 的个人实验室，用来发布 AI 作品、开源浏览器工�
 
 | 路径 | 内容 |
 | --- | --- |
-| `/` | 截图工作台、三步脱敏示例、工具索引和互动轨道作品 |
+| `/` | 六个随滚动推进的章节，包含截图脱敏、轨道作品和笔记 |
 | `/experiments/` | 工具与作品的预览、在线体验和源码 |
 | `/notes/` | 使用指南、示例结果和制作记录 |
 | `/about/` | 本地处理说明和站点源码 |
@@ -54,8 +54,10 @@ Ostrovsky2056 的个人实验室，用来发布 AI 作品、开源浏览器工�
 
 GitHub Pages 从 `main` 分支根目录自动部署。
 
-## 轨道作品
+## Canvas 作品
 
-首页用 Canvas 绘制绕核心运动的三个节点，移动指针可改变视角。安装 ImageMagick 后，运行 `node scripts/render-orbit-study.cjs` 可从同一场景生成静态图。[WebP 静态图](assets/orbit-study.webp)
+目录中的轨道示意图描绘了绕核心运动的三个节点。安装 ImageMagick 后，运行 `node scripts/render-orbit-study.cjs` 可生成预览图。[WebP 静态图](assets/orbit-study.webp)
 
-英文大标题使用 Barlow Condensed Black。[字体许可](assets/barlow-condensed-ofl.txt)
+首页星场用 Canvas 在旋臂、球网、轨道、光环、星云和星座之间插值。鼠标在每一章会以不同方式带动粒子。页顶导航跟随滚动，也可直达每一章。[星场源码](assets/star-field.js)
+
+英文界面使用 Geist。[字体许可](assets/geist-ofl.txt)

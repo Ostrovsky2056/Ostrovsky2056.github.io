@@ -7,7 +7,7 @@ Ostrovsky2056’s lab for AI artwork, open-source browser tools, and notes on ho
 ## Projects
 
 - **Screenshot Redactor** automatically detects avatars, nicknames, and sensitive text in your browser with no uploads. Replace speaker avatars in messages and matched quotes, then copy or export the redacted image. [Open tool](https://ostrovsky2056.github.io/screenshot-redactor/) · [Try an example](https://ostrovsky2056.github.io/screenshot-redactor/?example=chat) · [Project overview and source](https://github.com/Ostrovsky2056/screenshot-redactor)
-- **Orbit Study** uses Canvas to animate three orbits around a central core. Move your pointer to change the viewing angle. [Explore the orbits](https://ostrovsky2056.github.io/#orbit-study) · [Source code](assets/orbit-study.js)
+- **Orbit Study** brings three crossing particle tracks into the star field. Move your pointer to shift their perspective and draw particles along the tracks. [Explore the orbits](https://ostrovsky2056.github.io/#orbit-study) · [Source code](assets/star-field.js)
 
 ## Local preview
 
@@ -17,7 +17,7 @@ Keep the `screenshot-redactor` checkout beside this repository. Run `python3 scr
 
 | Path | Contents |
 | --- | --- |
-| `/` | Screenshot workbench, a three-stage example, tool index, and the interactive orbit study |
+| `/` | Six scroll-driven chapters with the screenshot editor, interactive orbit study, and notes |
 | `/experiments/` | Tools and artwork with results, browser demos, and source code |
 | `/notes/` | Practical guides, sample outputs, and making notes |
 | `/about/` | Local processing and site source |
@@ -54,8 +54,10 @@ Start with English in the HTML. Use `data-zh-cn` for Simplified Chinese text and
 
 GitHub Pages deploys from the root of the `main` branch.
 
-## Orbital artwork
+## Canvas artwork
 
-The Canvas artwork animates three nodes around a central core. Moving the pointer across the artwork changes the viewing angle. With ImageMagick installed, run `node scripts/render-orbit-study.cjs` to render the static preview from the same scene. [Static WebP](assets/orbit-study.webp)
+The standalone orbit illustration shows three nodes around a central core. With ImageMagick installed, run `node scripts/render-orbit-study.cjs` to render the preview. [Static WebP](assets/orbit-study.webp)
 
-The English display type uses Barlow Condensed Black. [Font license](assets/barlow-condensed-ofl.txt)
+The homepage star field interpolates Canvas particle positions between a spiral, spherical mesh, orbit bands, halo, cloud, and constellation. The mouse changes the flow of the particles in each chapter. The top navigation follows scroll position and links directly to each section. [Star field code](assets/star-field.js)
+
+The English interface uses Geist. [Font license](assets/geist-ofl.txt)
